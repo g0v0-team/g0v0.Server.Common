@@ -119,7 +119,7 @@ public class BeatmapSearchServiceTests
         Task<BeatmapSearchResult> second = _search.SearchAsync(new BeatmapSearchQuery());
         Assert.That(_source.Calls, Has.Count.EqualTo(1));
         await cancelled.CancelAsync();
-        Assert.ThrowsAsync<TaskCanceledException>(async () => await first);
+        await Assert.ThrowsAsync<TaskCanceledException>(() => first);
         response.SetResult(Page(42));
         Assert.That((await second.WaitAsync(TimeSpan.FromSeconds(2))).BeatmapSets.Single().Id, Is.EqualTo(42));
         Assert.That((await _search.SearchAsync(new BeatmapSearchQuery())).BeatmapSets.Single().Id, Is.EqualTo(42));
@@ -136,7 +136,7 @@ public class BeatmapSearchServiceTests
         };
         Task<BeatmapSearchResult> request = _search.SearchAsync(new BeatmapSearchQuery());
         await _stopping.CancelAsync();
-        Assert.ThrowsAsync<TaskCanceledException>(async () => await request.WaitAsync(TimeSpan.FromSeconds(2)));
+        await Assert.ThrowsAsync<TaskCanceledException>(() => request.WaitAsync(TimeSpan.FromSeconds(2)));
     }
 
     [Test]
@@ -167,7 +167,7 @@ public class BeatmapSearchServiceTests
     public async Task FailedRequestsAreNotRetainedAndCacheOutagesDoNotHideResults()
     {
         _source.Respond = (_, _, _) => throw new HttpServiceException("upstream failed", 502);
-        Assert.ThrowsAsync<HttpServiceException>(() => _search.SearchAsync(new BeatmapSearchQuery()));
+        await Assert.ThrowsAsync<HttpServiceException>(() => _search.SearchAsync(new BeatmapSearchQuery()));
         _source.Respond = (_, _, _) => Task.FromResult(Page(55));
         _cache.Unavailable = true;
         Assert.That((await _search.SearchAsync(new BeatmapSearchQuery())).BeatmapSets.Single().Id, Is.EqualTo(55));

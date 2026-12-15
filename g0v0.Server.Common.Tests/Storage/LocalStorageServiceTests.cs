@@ -56,19 +56,19 @@ public class LocalStorageServiceTests
     }
 
     [Test]
-    public void ReadFileAsync_WhenFileDoesNotExist_ShouldThrowFileNotFoundException()
+    public async Task ReadFileAsync_WhenFileDoesNotExist_ShouldThrowFileNotFoundException()
     {
         LocalStorageService service = new(Path.Combine(_tempDir, "storage"));
 
-        Assert.ThrowsAsync<FileNotFoundException>(async () => await service.ReadFileAsync("missing.bin").ConfigureAwait(false));
+        await Assert.ThrowsAsync<FileNotFoundException>(async () => await service.ReadFileAsync("missing.bin").ConfigureAwait(false));
     }
 
     [Test]
-    public void WriteFileAsync_WithPathEscape_ShouldThrowArgumentException()
+    public async Task WriteFileAsync_WithPathEscape_ShouldThrowArgumentException()
     {
         LocalStorageService service = new(Path.Combine(_tempDir, "storage"));
 
-        Assert.ThrowsAsync<ArgumentException>(
+        await Assert.ThrowsAsync<ArgumentException>(
             async () => await service.WriteFileAsync("../outside.bin", [1]).ConfigureAwait(false));
         Assert.That(File.Exists(Path.Combine(_tempDir, "outside.bin")), Is.False);
     }

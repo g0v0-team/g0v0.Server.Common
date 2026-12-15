@@ -65,7 +65,7 @@ public class RelationshipRepositoryTests(RepositoryBackend backend)
         IReadOnlyList<Relationship> results = await _repository.GetByUserIdAsync(1);
 
         Assert.That(results, Has.Count.EqualTo(2));
-        Assert.That(results, Has.All.Matches<Relationship>(r => r.UserId == 1));
+        Assert.That(results, Has.All.Matches<Relationship>(r => r is { UserId: 1 }));
     }
 
     [Test]
@@ -103,7 +103,7 @@ public class RelationshipRepositoryTests(RepositoryBackend backend)
         IReadOnlyList<Relationship> results = await _repository.GetByTargetIdAsync(5);
 
         Assert.That(results, Has.Count.EqualTo(2));
-        Assert.That(results, Has.All.Matches<Relationship>(r => r.TargetId == 5));
+        Assert.That(results, Has.All.Matches<Relationship>(r => r is { TargetId: 5 }));
     }
 
     [Test]

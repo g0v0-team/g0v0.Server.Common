@@ -61,9 +61,9 @@ public class BeatmapFeedbackRepositoryTests(RepositoryBackend backend)
     }
 
     [Test]
-    public void RejectsRatingsOutsideTheAllowedRange()
+    public async Task RejectsRatingsOutsideTheAllowedRange()
     {
-        Assert.ThrowsAsync<ArgumentOutOfRangeException>(() => _repository.AddRatingAsync(new BeatmapRating { UserId = 1, BeatmapSetId = 10, Rating = 11 }));
+        await Assert.ThrowsAsync<ArgumentOutOfRangeException>(() => _repository.AddRatingAsync(new BeatmapRating { UserId = 1, BeatmapSetId = 10, Rating = 11 }));
         Assert.That(_context.Set<BeatmapRating>().Count(), Is.Zero);
     }
 }

@@ -49,13 +49,13 @@ public partial class FetcherTests
 
     [TestCase("{}")]
     [TestCase("{\"beatmapsets\":null,\"total\":1}")]
-    public void SearchRejectsMalformedUpstreamPages(string payload)
+    public async Task SearchRejectsMalformedUpstreamPages(string payload)
     {
         StubHttpMessageHandler handler = new(
             ("/oauth/token", TokenResponse("access-1", 3600)),
             ("/api/v2/beatmapsets/search", new StubResponse(HttpStatusCode.OK, payload)));
         using Fetcher fetcher = CreateFetcher(handler, new FakeStringCache(), new FakeBeatmapSetRepository());
         Task<BeatmapSearchResult> request = fetcher.FetchSearchAsync(new BeatmapSearchQuery(), cursor: null);
-        Assert.ThrowsAsync<FetcherException>(async () => await request);
+        await Assert.ThrowsAsync<FetcherException>(() => request);
     }
 }

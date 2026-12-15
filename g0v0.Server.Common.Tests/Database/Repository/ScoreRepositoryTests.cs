@@ -101,7 +101,7 @@ public class ScoreRepositoryTests(RepositoryBackend backend)
         IReadOnlyList<ScoreModel> results = await _repository.GetByBeatmapIdAsync(50);
 
         Assert.That(results, Has.Count.EqualTo(2));
-        Assert.That(results, Has.All.Matches<ScoreModel>(s => s.BeatmapId == 50));
+        Assert.That(results, Has.All.Matches<ScoreModel>(s => s is { BeatmapId: 50 }));
     }
 
     [Test]
@@ -116,7 +116,7 @@ public class ScoreRepositoryTests(RepositoryBackend backend)
         IReadOnlyList<ScoreModel> results = await _repository.GetByUserIdAsync(7);
 
         Assert.That(results, Has.Count.EqualTo(2));
-        Assert.That(results, Has.All.Matches<ScoreModel>(s => s.UserId == 7));
+        Assert.That(results, Has.All.Matches<ScoreModel>(s => s is { UserId: 7 }));
     }
 
     [Test]

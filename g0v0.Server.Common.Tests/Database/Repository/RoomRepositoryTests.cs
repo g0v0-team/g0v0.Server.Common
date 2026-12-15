@@ -174,7 +174,7 @@ public class RoomRepositoryTests(RepositoryBackend backend)
 
         // Leaving again must not fail even though a historical (LeftAt != null)
         // participation record exists from the first leave.
-        Assert.DoesNotThrowAsync(async () => await _repository.RemoveUserFromRoom(room.Id, 2));
+        await Assert.DoesNotThrowAsync(() => _repository.RemoveUserFromRoom(room.Id, 2));
         Assert.That(await _checkUserInRoom(room.Id, 2), Is.False);
     }
 

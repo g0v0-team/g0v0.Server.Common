@@ -63,7 +63,7 @@ public class BeatmapRepositoryTests(RepositoryBackend backend)
         IReadOnlyList<Beatmap> results = await _repository.GetByMapperIdAsync(100);
 
         Assert.That(results, Has.Count.EqualTo(2));
-        Assert.That(results, Has.All.Matches<Beatmap>(beatmap => beatmap.MapperId == 100));
+        Assert.That(results, Has.All.Matches<Beatmap>(beatmap => beatmap is { MapperId: 100 }));
     }
 
     [Test]
@@ -90,11 +90,11 @@ public class BeatmapRepositoryTests(RepositoryBackend backend)
     }
 
     [Test]
-    public void GetOrFetchByIdAsync_WhenFetcherThrows_ShouldPropagate()
+    public async Task GetOrFetchByIdAsync_WhenFetcherThrows_ShouldPropagate()
     {
         FakeFetcher fetcher = new(exception: new InvalidOperationException("boom"));
 
-        Assert.ThrowsAsync<InvalidOperationException>(() => _repository.GetOrFetchByIdAsync(321, fetcher));
+        await Assert.ThrowsAsync<InvalidOperationException>(() => _repository.GetOrFetchByIdAsync(321, fetcher));
         Assert.That(Beatmaps.Any(b => b.Id == 321), Is.False);
     }
 

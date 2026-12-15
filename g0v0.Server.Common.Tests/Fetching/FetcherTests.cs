@@ -105,7 +105,7 @@ public partial class FetcherTests
     }
 
     [Test]
-    public Task FetchBeatmapSetAsync_Unauthorized_ShouldRefreshTokenAndRetryOnce()
+    public async Task FetchBeatmapSetAsync_Unauthorized_ShouldRefreshTokenAndRetryOnce()
     {
         StubHttpMessageHandler handler = new(
             ("/oauth/token", TokenResponse("access-2", 3600)),
@@ -115,8 +115,7 @@ public partial class FetcherTests
         cache.Seed("fetcher:expire_at:1", DateTimeOffset.UtcNow.AddHours(1).ToUnixTimeSeconds().ToString());
         Fetcher fetcher = CreateFetcher(handler, cache, new FakeBeatmapSetRepository());
 
-        Assert.ThrowsAsync<HttpServiceException>(() => fetcher.FetchBeatmapSetAsync(55));
-        return Task.CompletedTask;
+        await Assert.ThrowsAsync<HttpServiceException>(() => fetcher.FetchBeatmapSetAsync(55));
     }
 
     [Test]
@@ -158,16 +157,16 @@ public partial class FetcherTests
         FakeStringCache cache = new();
         Fetcher fetcher = CreateFetcher(handler, cache, new FakeBeatmapSetRepository());
 
-        Assert.ThrowsAsync<FetcherException>(() => fetcher.FetchBeatmapRawAsync(5802334));
+        await Assert.ThrowsAsync<FetcherException>(() => fetcher.FetchBeatmapRawAsync(5802334));
         Assert.That(await cache.GetAsync("beatmap:5802334:raw"), Is.Null);
     }
 
     [Test]
-    public void FetchBeatmapAsync_InvalidId_ShouldThrow()
+    public async Task FetchBeatmapAsync_InvalidId_ShouldThrow()
     {
         Fetcher fetcher = CreateFetcher(new StubHttpMessageHandler((_, _) => new StubResponse(System.Net.HttpStatusCode.OK, "{}")), new FakeStringCache(), new FakeBeatmapSetRepository());
 
-        Assert.ThrowsAsync<ArgumentOutOfRangeException>(() => fetcher.FetchBeatmapAsync(0));
+        await Assert.ThrowsAsync<ArgumentOutOfRangeException>(() => fetcher.FetchBeatmapAsync(0));
     }
 
     private static StubResponse TokenResponse(string token, int expiresIn)

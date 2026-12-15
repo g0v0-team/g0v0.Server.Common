@@ -138,11 +138,11 @@ public class BeatmapSetRepositoryTests(RepositoryBackend backend)
     }
 
     [Test]
-    public void GetOrFetchByIdAsync_WhenFetcherThrows_ShouldPropagate()
+    public async Task GetOrFetchByIdAsync_WhenFetcherThrows_ShouldPropagate()
     {
         FakeFetcher fetcher = new(exception: new InvalidOperationException("boom"));
 
-        Assert.ThrowsAsync<InvalidOperationException>(() => _repository.GetOrFetchByIdAsync(55, fetcher));
+        await Assert.ThrowsAsync<InvalidOperationException>(() => _repository.GetOrFetchByIdAsync(55, fetcher));
         Assert.That(BeatmapSets.Any(s => s.Id == 55), Is.False);
     }
 
@@ -157,7 +157,7 @@ public class BeatmapSetRepositoryTests(RepositoryBackend backend)
 
         BeatmapSet[] results = await Task.WhenAll(tasks);
 
-        Assert.That(results, Has.All.Matches<BeatmapSet>(s => s.Id == 55));
+        Assert.That(results, Has.All.Matches<BeatmapSet>(s => s is { Id: 55 }));
         Assert.That(fetcher.SetFetchCount, Is.EqualTo(5));
     }
 

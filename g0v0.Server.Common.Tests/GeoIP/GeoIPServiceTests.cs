@@ -156,56 +156,56 @@ public class GeoIPServiceTests
 
     [TestCase("Country")]
     [TestCase("ASN")]
-    public void BadChecksumPreservesBothReadersAndExistingFiles(string edition)
+    public async Task BadChecksumPreservesBothReadersAndExistingFiles(string edition)
     {
         WriteLocalDatabases();
         using GeoIPService service = CreateService();
         _handler.BadChecksumEdition = edition;
-        Assert.ThrowsAsync<InvalidDataException>(() => service.UpdateAsync(force: true));
+        await Assert.ThrowsAsync<InvalidDataException>(() => service.UpdateAsync(force: true));
         AssertOldDatabasesRemainUsable(service);
     }
 
     [Test]
-    public void VerifiedButCorruptDatabaseDoesNotReplaceAnExistingFile()
+    public async Task VerifiedButCorruptDatabaseDoesNotReplaceAnExistingFile()
     {
         WriteLocalDatabases();
         using GeoIPService service = CreateService();
         byte[] original = _handler.CountryData;
         _handler.CountryData = [0, 1, 2];
-        Assert.ThrowsAsync<InvalidDatabaseException>(() => service.UpdateAsync(force: true));
+        await Assert.ThrowsAsync<InvalidDatabaseException>(() => service.UpdateAsync(force: true));
         Assert.That(File.ReadAllBytes(DatabasePath("Country")), Is.EqualTo(original));
         Assert.That(service.Lookup("81.2.69.142").CountryIso, Is.EqualTo(_countryIso));
         Assert.That(Directory.EnumerateFiles(Path.GetDirectoryName(DatabasePath("Country"))!, "*.tmp"), Is.Empty);
     }
 
     [Test]
-    public void RejectsDatabaseFromTheWrongEditionEvenWhenChecksumIsValid()
+    public async Task RejectsDatabaseFromTheWrongEditionEvenWhenChecksumIsValid()
     {
         WriteLocalDatabases();
         using GeoIPService service = CreateService();
         _handler.CountryData = _handler.AsnData;
-        Assert.ThrowsAsync<InvalidDataException>(() => service.UpdateAsync(force: true));
+        await Assert.ThrowsAsync<InvalidDataException>(() => service.UpdateAsync(force: true));
         Assert.That(service.Lookup("81.2.69.142").CountryIso, Is.EqualTo(_countryIso));
     }
 
     [Test]
-    public void FailedHttpRequestsLeaveExistingDatabasesAvailable()
+    public async Task FailedHttpRequestsLeaveExistingDatabasesAvailable()
     {
         WriteLocalDatabases();
         using GeoIPService service = CreateService();
         _handler.FailHttp = true;
-        Assert.ThrowsAsync<HttpRequestException>(() => service.UpdateAsync(force: true));
+        await Assert.ThrowsAsync<HttpRequestException>(() => service.UpdateAsync(force: true));
         AssertOldDatabasesRemainUsable(service);
     }
 
     [Test]
-    public void CancellationCleansTemporaryFilesAndPreservesReaders()
+    public async Task CancellationCleansTemporaryFilesAndPreservesReaders()
     {
         WriteLocalDatabases();
         using GeoIPService service = CreateService();
         using CancellationTokenSource cancellation = new();
         _handler.BeforeDownload = cancellation.Cancel;
-        Assert.CatchAsync<OperationCanceledException>(() => service.UpdateAsync(force: true, cancellationToken: cancellation.Token));
+        await Assert.CatchAsync<OperationCanceledException>(() => service.UpdateAsync(force: true, cancellationToken: cancellation.Token));
         AssertOldDatabasesRemainUsable(service);
     }
 
