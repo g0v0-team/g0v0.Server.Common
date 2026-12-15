@@ -16,7 +16,8 @@
         <PackageReference Include="BCrypt.Net-Next" Version="4.2.0"/>
         <PackageReference Include="EFCore.NamingConventions" Version="9.0.0"/>
         <PackageReference Include="MaxMind.GeoIP2" Version="6.1.0"/>
-        <PackageReference Include="Microsoft.AspNetCore.Authentication.JwtBearer" Version="10.0.11"/>
+        <PackageReference Include="Microsoft.AspNetCore.Authentication.JwtBearer" Version="10.0.16"/>
+        <PackageReference Include="Microsoft.Bcl.Cryptography" Version="10.0.16"/>
         <PackageReference Include="Microsoft.EntityFrameworkCore" Version="9.0.20"/>
         <PackageReference Include="g0v0.Framework" Version="2026.1205.0" />
         <PackageReference Include="g0v0.osu.Game" Version="2026.1213.0" />
