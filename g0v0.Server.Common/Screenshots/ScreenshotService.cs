@@ -1,13 +1,11 @@
 // Copyright (c) GooGuTeam. License under MIT License. See LICENSE in the project root for license information.
 
+using System.Buffers.Binary;
 using System.Security.Cryptography;
 using g0v0.Server.Common.Database.Models;
 using g0v0.Server.Common.Database.Repository;
 using g0v0.Server.Common.Storage;
-using SixLabors.ImageSharp;
-using SixLabors.ImageSharp.Formats;
-using SixLabors.ImageSharp.Formats.Jpeg;
-using SixLabors.ImageSharp.Formats.Png;
+using osu.Framework.Imaging;
 
 namespace g0v0.Server.Common.Screenshots;
 
@@ -21,6 +19,10 @@ public sealed class ScreenshotService(IScreenshotRepository screenshots, IStorag
     public const int MaximumUploadSize = 4 * 1024 * 1024;
 
     private const long MaximumPixels = 33_177_600; // One 8K frame.
+    private const int MaximumDimension = 32_768; // The imaging backend rejects larger dimensions.
+    private const int JpegQuality = 90;
+
+    private static readonly byte[] PngSignature = [0x89, 0x50, 0x4E, 0x47, 0x0D, 0x0A, 0x1A, 0x0A];
 
     /// <summary>Stores a valid JPEG or PNG as a JPEG using the lazer content-addressed key.</summary>
     /// <param name="userId">The uploading user ID.</param>
@@ -34,7 +36,8 @@ public sealed class ScreenshotService(IScreenshotRepository screenshots, IStorag
             return null;
         }
 
-        byte[]? jpeg = await NormalizeAsync(content, cancellationToken).ConfigureAwait(false);
+        byte[]? jpeg = await NormalizeAsync(content).ConfigureAwait(false);
+
         if (jpeg is null)
         {
             return null;
@@ -60,46 +63,132 @@ public sealed class ScreenshotService(IScreenshotRepository screenshots, IStorag
     private static string GetStoragePath(int userId, string hash)
         => FormattableString.Invariant($"screenshots/{userId}_{hash}.jpg");
 
-    private static async Task<byte[]?> NormalizeAsync(byte[] content, CancellationToken cancellationToken)
+    private static async Task<byte[]?> NormalizeAsync(byte[] content)
     {
+        bool isJpeg = IsJpeg(content);
+
+        if (!isJpeg && !IsPng(content))
+        {
+            return null;
+        }
+
+        if (!TryReadDimensions(content, isJpeg, out int width, out int height)
+            || width > MaximumDimension
+            || height > MaximumDimension
+            || (long)width * height > MaximumPixels)
+        {
+            return null;
+        }
+
         try
         {
-            using MemoryStream input = new(content, writable: false);
-            DecoderOptions options = new()
-            {
-                Configuration = new SixLabors.ImageSharp.Configuration(new JpegConfigurationModule(), new PngConfigurationModule()),
-                SkipMetadata = true,
-                MaxFrames = 1,
-            };
-            ImageInfo info = await Image.IdentifyAsync(options, input, cancellationToken).ConfigureAwait(false);
-            IImageFormat? format = info.Metadata.DecodedImageFormat;
-            if (format is not JpegFormat and not PngFormat || (long)info.Width * info.Height > MaximumPixels)
-            {
-                return null;
-            }
+            // Decoding the whole payload rejects truncated or corrupt images and drops any alpha channel.
+            using Image<Rgba32> image = Image.Load<Rgba32>(content);
 
-            input.Position = 0;
-            using Image image = await Image.LoadAsync(options, input, cancellationToken).ConfigureAwait(false);
-            if (format is JpegFormat)
+            if (isJpeg)
             {
                 return content;
             }
 
             using MemoryStream output = new();
-            await image.SaveAsJpegAsync(output, new JpegEncoder { Quality = 90, SkipMetadata = true }, cancellationToken).ConfigureAwait(false);
+            await image.SaveAsJpegAsync(output, JpegQuality).ConfigureAwait(false);
             return output.ToArray();
         }
-        catch (UnknownImageFormatException)
+        catch (InvalidDataException)
         {
-            return null;
-        }
-        catch (InvalidImageContentException)
-        {
-            return null;
-        }
-        catch (NotSupportedException)
-        {
+            // The imaging backend reports malformed image contents as InvalidDataException.
             return null;
         }
     }
+
+    private static bool TryReadDimensions(byte[] content, bool isJpeg, out int width, out int height)
+        => isJpeg ? TryReadJpegDimensions(content, out width, out height) : TryReadPngDimensions(content, out width, out height);
+
+    private static bool TryReadPngDimensions(byte[] content, out int width, out int height)
+    {
+        width = 0;
+        height = 0;
+
+        if (content.Length < 24
+            || BinaryPrimitives.ReadUInt32BigEndian(content.AsSpan(8, 4)) != 13
+            || !content.AsSpan(12, 4).SequenceEqual("IHDR"u8))
+        {
+            return false;
+        }
+
+        width = (int)BinaryPrimitives.ReadUInt32BigEndian(content.AsSpan(16, 4));
+        height = (int)BinaryPrimitives.ReadUInt32BigEndian(content.AsSpan(20, 4));
+        return true;
+    }
+
+    private static bool TryReadJpegDimensions(byte[] content, out int width, out int height)
+    {
+        width = 0;
+        height = 0;
+        int offset = 2;
+
+        while (offset + 4 <= content.Length)
+        {
+            if (content[offset] != 0xFF)
+            {
+                return false;
+            }
+
+            while (offset < content.Length && content[offset] == 0xFF)
+            {
+                offset++;
+            }
+
+            if (offset >= content.Length)
+            {
+                return false;
+            }
+
+            byte marker = content[offset++];
+
+            if (marker == 0x00)
+            {
+                return false;
+            }
+
+            if (marker is 0x01 or >= 0xD0 and <= 0xD9)
+            {
+                continue;
+            }
+
+            if (marker == 0xDA || offset + 2 > content.Length)
+            {
+                return false;
+            }
+
+            int length = BinaryPrimitives.ReadUInt16BigEndian(content.AsSpan(offset, 2));
+
+            if (length < 2 || offset + length > content.Length)
+            {
+                return false;
+            }
+
+            if (marker is >= 0xC0 and <= 0xCF and not 0xC4 and not 0xC8 and not 0xCC)
+            {
+                if (length < 7)
+                {
+                    return false;
+                }
+
+                height = BinaryPrimitives.ReadUInt16BigEndian(content.AsSpan(offset + 3, 2));
+                width = BinaryPrimitives.ReadUInt16BigEndian(content.AsSpan(offset + 5, 2));
+                return width > 0 && height > 0;
+            }
+
+            offset += length;
+        }
+
+        return false;
+    }
+
+    private static bool IsJpeg(byte[] content)
+        => content is [0xFF, 0xD8, 0xFF, ..];
+
+    private static bool IsPng(byte[] content)
+        => content.AsSpan().StartsWith(PngSignature);
 }
