@@ -47,15 +47,15 @@ public class MultiplayerEvent
     /// <summary>
     /// Gets or sets the JSON-encoded event payload.
     /// </summary>
-    public string? EventDetail { get; set; }
+    public string? EventDetail { get; set; } = "{}";
 
     /// <summary>
     /// Gets or sets when the event was created.
     /// </summary>
-    public DateTimeOffset CreatedAt { get; set; } = DateTimeOffset.UtcNow;
+    public DateTimeOffset? CreatedAt { get; set; } = DateTimeOffset.UtcNow;
 
     /// <summary>
     /// Gets or sets when the event was last updated.
     /// </summary>
-    public DateTimeOffset UpdatedAt { get; set; } = DateTimeOffset.UtcNow;
+    public DateTimeOffset? UpdatedAt { get; set; } = DateTimeOffset.UtcNow;
 }

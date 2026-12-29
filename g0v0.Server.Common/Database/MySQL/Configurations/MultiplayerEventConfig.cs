@@ -28,13 +28,13 @@ public class MultiplayerEventConfig : IEntityTypeConfiguration<MultiplayerEvent>
         builder.Property(multiplayerEvent => multiplayerEvent.CreatedAt)
             .HasColumnType("datetime")
             .HasConversion(
-                value => ConfigurationHelper.ConvertDateTimeOffsetToDateTime(value),
-                value => ConfigurationHelper.ConvertDateTimeToDateTimeOffset(value));
+                value => ConfigurationHelper.ConvertNullableDateTimeOffsetToDateTime(value),
+                value => ConfigurationHelper.ConvertNullableDateTimeToDateTimeOffset(value));
 
         builder.Property(multiplayerEvent => multiplayerEvent.UpdatedAt)
             .HasColumnType("datetime")
             .HasConversion(
-                value => ConfigurationHelper.ConvertDateTimeOffsetToDateTime(value),
-                value => ConfigurationHelper.ConvertDateTimeToDateTimeOffset(value));
+                value => ConfigurationHelper.ConvertNullableDateTimeOffsetToDateTime(value),
+                value => ConfigurationHelper.ConvertNullableDateTimeToDateTimeOffset(value));
     }
 }

@@ -24,8 +24,8 @@ public partial class AddMultiplayerEvents : Migration
                 user_id = table.Column<int>(type: "integer", nullable: true),
                 event_type = table.Column<string>(type: "character varying(255)", maxLength: 255, nullable: false),
                 event_detail = table.Column<string>(type: "jsonb", nullable: true),
-                created_at = table.Column<DateTimeOffset>(type: "timestamp with time zone", nullable: false),
-                updated_at = table.Column<DateTimeOffset>(type: "timestamp with time zone", nullable: false)
+                created_at = table.Column<DateTimeOffset>(type: "timestamp with time zone", nullable: true),
+                updated_at = table.Column<DateTimeOffset>(type: "timestamp with time zone", nullable: true)
             },
             constraints: table =>
             {
