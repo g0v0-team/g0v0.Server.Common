@@ -74,9 +74,17 @@ public partial class Fetcher(
         // A difficulty that is already stored is answered without an API round trip; the stable
         // client asks for every local map on login, so this path is the hot one.
         IReadOnlyList<Beatmap> stored = await beatmapRepository.GetByFilenameAsync(filename).ConfigureAwait(false);
-        if (stored.Count > 0)
+
+        if (stored.Count == 1)
         {
             return stored[0];
+        }
+
+        if (stored.Count > 1)
+        {
+            // Several stored beatmaps claim this filename; picking one would silently send the
+            // client an unrelated beatmap ID. Fall through to the API's exact filename lookup.
+            logger.LogWarning("Filename {Filename} matched multiple ({Count}) stored beatmaps; falling back to API lookup.", filename, stored.Count);
         }
 
         // The osu! API matches the filename exactly as the client stores it, ".osu" included.
