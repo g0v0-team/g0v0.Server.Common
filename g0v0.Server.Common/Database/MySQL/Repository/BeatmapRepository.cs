@@ -33,13 +33,53 @@ public class BeatmapRepository(MysqlDbContext context) : IBeatmapRepository, IMy
     public async Task<IReadOnlyList<Beatmap>> GetByFilenameAsync(string filename)
     {
         string? version = BeatmapFilename.ExtractVersion(filename);
-        return version is null
-            ? []
-            : await context.Beatmaps
-                .AsNoTracking()
-                .Where(b => b.Version == version)
+
+        if (version is null)
+        {
+            return [];
+        }
+
+        string? creator = BeatmapFilename.ExtractCreator(filename);
+        IQueryable<Beatmap> versionQuery = context.Beatmaps
+            .AsNoTracking()
+            .Include(b => b.BeatmapSet)
+            .Where(b => b.Version == version);
+
+        List<Beatmap> matches;
+
+        if (creator is not null)
+        {
+            List<Beatmap> candidates = await versionQuery
+                .Where(b => b.BeatmapSet != null && b.BeatmapSet.Creator == creator)
                 .ToListAsync()
                 .ConfigureAwait(false);
+            matches = candidates.Where(b => BeatmapFilename.Matches(filename, b)).ToList();
+
+            if (matches.Count > 0)
+            {
+                return matches;
+            }
+        }
+
+        // The mapper name in a filename may have been sanitized (for example, '*' removed), so
+        // retry without narrowing by creator before giving up on the version filter.
+        List<Beatmap> versionCandidates = await versionQuery.ToListAsync().ConfigureAwait(false);
+        matches = versionCandidates.Where(b => BeatmapFilename.Matches(filename, b)).ToList();
+
+        if (matches.Count > 0 || creator is null)
+        {
+            return matches;
+        }
+
+        // Difficulty versions are sanitized in filenames as well. Only in this rare case fall back
+        // to scanning the mapper's beatmaps and verifying the reconstructed filename in memory.
+        List<Beatmap> creatorCandidates = await context.Beatmaps
+            .AsNoTracking()
+            .Include(b => b.BeatmapSet)
+            .Where(b => b.BeatmapSet != null && b.BeatmapSet.Creator == creator)
+            .ToListAsync()
+            .ConfigureAwait(false);
+        return creatorCandidates.Where(b => BeatmapFilename.Matches(filename, b)).ToList();
     }
 
     /// <inheritdoc/>
