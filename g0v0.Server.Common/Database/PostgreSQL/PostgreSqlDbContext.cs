@@ -88,6 +88,11 @@ public class PostgreSqlDbContext : DbContext
     public DbSet<RoomParticipatedUser> RoomParticipatedUsers { get; set; } = null!;
 
     /// <summary>
+    /// Gets or sets the room event history table set.
+    /// </summary>
+    public DbSet<MultiplayerEvent> MultiplayerEvents { get; set; } = null!;
+
+    /// <summary>
     /// Gets or sets the chat channels table set.
     /// </summary>
     public DbSet<ChatChannel> ChatChannels { get; set; } = null!;

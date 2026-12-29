@@ -833,6 +833,63 @@ namespace g0v0.Server.Common.Database.PostgreSQL.Migrations
                     b.ToTable("monthly_playcounts", (string)null);
                 });
 
+            modelBuilder.Entity("g0v0.Server.Common.Database.Models.MultiplayerEvent", b =>
+                {
+                    b.Property<long>("Id")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("bigint")
+                        .HasColumnName("id");
+
+                    NpgsqlPropertyBuilderExtensions.UseIdentityByDefaultColumn(b.Property<long>("Id"));
+
+                    b.Property<DateTimeOffset?>("CreatedAt")
+                        .HasColumnType("timestamp with time zone")
+                        .HasColumnName("created_at");
+
+                    b.Property<string>("EventDetail")
+                        .HasColumnType("jsonb")
+                        .HasColumnName("event_detail");
+
+                    b.Property<string>("EventType")
+                        .IsRequired()
+                        .HasMaxLength(255)
+                        .HasColumnType("character varying(255)")
+                        .HasColumnName("event_type");
+
+                    b.Property<long?>("PlaylistItemId")
+                        .HasColumnType("bigint")
+                        .HasColumnName("playlist_item_id");
+
+                    b.Property<long>("RoomId")
+                        .HasColumnType("bigint")
+                        .HasColumnName("room_id");
+
+                    b.Property<DateTimeOffset?>("UpdatedAt")
+                        .HasColumnType("timestamp with time zone")
+                        .HasColumnName("updated_at");
+
+                    b.Property<int?>("UserId")
+                        .HasColumnType("integer")
+                        .HasColumnName("user_id");
+
+                    b.HasKey("Id")
+                        .HasName("pk_multiplayer_events");
+
+                    b.HasIndex("EventType")
+                        .HasDatabaseName("ix_multiplayer_events_event_type");
+
+                    b.HasIndex("Id")
+                        .HasDatabaseName("ix_multiplayer_events_id");
+
+                    b.HasIndex("RoomId")
+                        .HasDatabaseName("ix_multiplayer_events_room_id");
+
+                    b.HasIndex("UserId")
+                        .HasDatabaseName("ix_multiplayer_events_user_id");
+
+                    b.ToTable("multiplayer_events", (string)null);
+                });
+
             modelBuilder.Entity("g0v0.Server.Common.Database.Models.Notification", b =>
                 {
                     b.Property<int>("Id")
