@@ -32,8 +32,8 @@ public static class BeatmapFilename
             return null;
         }
 
-        int open = name.LastIndexOf('[');
         int close = name.LastIndexOf(']');
+        int open = close >= 0 ? FindMatchingOpen(name, close, '[', ']') : -1;
         return open >= 0 && close > open
             ? name[(open + 1)..close]
             : name;
@@ -53,8 +53,8 @@ public static class BeatmapFilename
             return null;
         }
 
-        int openVersion = name.LastIndexOf('[');
         int closeVersion = name.LastIndexOf(']');
+        int openVersion = closeVersion >= 0 ? FindMatchingOpen(name, closeVersion, '[', ']') : -1;
         string prefix = openVersion >= 0 && closeVersion > openVersion
             ? name[..openVersion].TrimEnd()
             : name;
@@ -64,7 +64,7 @@ public static class BeatmapFilename
             return null;
         }
 
-        int openCreator = prefix.LastIndexOf('(');
+        int openCreator = FindMatchingOpen(prefix, prefix.Length - 1, '(', ')');
         return openCreator >= 0
             ? prefix[(openCreator + 1)..^1]
             : null;
@@ -99,9 +99,49 @@ public static class BeatmapFilename
         string version = Clean(beatmap.Version);
 
         return (
-            from artist in MetadataValues(set.Artist, set.ArtistUnicode)
-            from title in MetadataValues(set.Title, set.TitleUnicode)
-            select $"{artist} - {title} ({creator}) [{version}].osu").Any(candidate => string.Equals(candidate, target, StringComparison.OrdinalIgnoreCase));
+                from artist in MetadataValues(set.Artist, set.ArtistUnicode)
+                from title in MetadataValues(set.Title, set.TitleUnicode)
+                select Normalize($"{artist} - {title} ({creator}) [{version}].osu", stripExtension: false))
+            .Any(candidate => string.Equals(candidate, target, StringComparison.OrdinalIgnoreCase));
+    }
+
+    /// <summary>
+    /// Builds a case-sensitive SQL <c>LIKE</c> superset pattern for stored values that clean to
+    /// <paramref name="value"/>.
+    /// </summary>
+    /// <param name="value">The cleaned value to match, typically parsed from a filename.</param>
+    /// <returns>
+    /// A pattern whose characters appear in order with wildcards between them, used to narrow
+    /// database candidates before the exact check; callers must still verify results with
+    /// <see cref="Matches"/>.
+    /// </returns>
+    /// <remarks>
+    /// Cleaning only removes characters, so a stored value that cleans to <paramref name="value"/>
+    /// and starts with its first character contains its characters in order, possibly separated by
+    /// removed characters. No leading wildcard is emitted so the pattern stays usable with a prefix
+    /// index range scan; a stored value that begins with a removed character is not matched.
+    /// </remarks>
+    public static string CreateSearchPattern(string value)
+    {
+        if (value.Length == 0)
+        {
+            return "%";
+        }
+
+        StringBuilder builder = new((value.Length * 2) + 1);
+
+        foreach (char c in value)
+        {
+            if (c is '\\' or '%' or '_')
+            {
+                builder.Append('\\');
+            }
+
+            builder.Append(c);
+            builder.Append('%');
+        }
+
+        return builder.ToString();
     }
 
     private static IEnumerable<string> MetadataValues(string? primary, string? unicode)
@@ -135,6 +175,25 @@ public static class BeatmapFilename
         }
 
         return builder.ToString();
+    }
+
+    private static int FindMatchingOpen(string value, int closeIndex, char openChar, char closeChar)
+    {
+        int depth = 0;
+
+        for (int i = closeIndex; i >= 0; i--)
+        {
+            if (value[i] == closeChar)
+            {
+                depth++;
+            }
+            else if (value[i] == openChar && --depth == 0)
+            {
+                return i;
+            }
+        }
+
+        return -1;
     }
 
     private static string? Normalize(string? filename, bool stripExtension)

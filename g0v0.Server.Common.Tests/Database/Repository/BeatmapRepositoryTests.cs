@@ -54,14 +54,14 @@ public class BeatmapRepositoryTests(RepositoryBackend backend)
     [Test]
     public async Task GetByFilenameAsync_WhenDifficultiesShareAName_ShouldMatchMetadata()
     {
-        BeatmapSet first = CreateBeatmapSet(id: 100, artist: "First Artist", title: "First Title", creator: "First Mapper");
-        BeatmapSet second = CreateBeatmapSet(id: 200, artist: "Second Artist", title: "Second Title", creator: "Second Mapper");
+        BeatmapSet first = CreateBeatmapSet(id: 100, artist: "First Artist", title: "First Title", creator: "Shared Mapper");
+        BeatmapSet second = CreateBeatmapSet(id: 200, artist: "Second Artist", title: "Second Title", creator: "Shared Mapper");
         Beatmaps.AddRange(
             CreateBeatmap(id: 1, beatmapSetId: 100, version: "Normal", beatmapSet: first),
             CreateBeatmap(id: 2, beatmapSetId: 200, version: "Normal", beatmapSet: second));
         await _context.SaveChangesAsync();
 
-        IReadOnlyList<Beatmap> results = await _repository.GetByFilenameAsync("Second Artist - Second Title (Second Mapper) [Normal].osu");
+        IReadOnlyList<Beatmap> results = await _repository.GetByFilenameAsync("Second Artist - Second Title (Shared Mapper) [Normal].osu");
 
         Assert.That(results, Has.Count.EqualTo(1));
         Assert.That(results[0].Id, Is.EqualTo(2));
@@ -78,6 +78,74 @@ public class BeatmapRepositoryTests(RepositoryBackend backend)
 
         Assert.That(results, Has.Count.EqualTo(1));
         Assert.That(results[0].Id, Is.EqualTo(3));
+    }
+
+    [Test]
+    public async Task GetByFilenameAsync_WhenSanitizedCreatorsCollide_ShouldReturnAllCandidates()
+    {
+        BeatmapSet exact = CreateBeatmapSet(id: 100, artist: "Artist", title: "Title", creator: "Mapper");
+        BeatmapSet sanitized = CreateBeatmapSet(id: 200, artist: "Artist", title: "Title", creator: "Mapper*");
+        Beatmaps.AddRange(
+            CreateBeatmap(id: 1, beatmapSetId: 100, version: "Normal", beatmapSet: exact),
+            CreateBeatmap(id: 2, beatmapSetId: 200, version: "Normal", beatmapSet: sanitized));
+        await _context.SaveChangesAsync();
+
+        IReadOnlyList<Beatmap> results = await _repository.GetByFilenameAsync("Artist - Title (Mapper) [Normal].osu");
+
+        Assert.That(results.Select(beatmap => beatmap.Id), Is.EquivalentTo([1, 2]));
+    }
+
+    [Test]
+    public async Task GetByFilenameAsync_WhenSanitizedVersionsCollide_ShouldReturnAllCandidates()
+    {
+        BeatmapSet set = CreateBeatmapSet(id: 100, artist: "Artist", title: "Title", creator: "Mapper");
+        Beatmaps.AddRange(
+            CreateBeatmap(id: 1, beatmapSetId: 100, version: "Normal", beatmapSet: set),
+            CreateBeatmap(id: 2, beatmapSetId: 100, version: "Normal*", beatmapSet: set));
+        await _context.SaveChangesAsync();
+
+        IReadOnlyList<Beatmap> results = await _repository.GetByFilenameAsync("Artist - Title (Mapper) [Normal].osu");
+
+        Assert.That(results.Select(beatmap => beatmap.Id), Is.EquivalentTo([1, 2]));
+    }
+
+    [Test]
+    public async Task GetByFilenameAsync_WhenCreatorAndVersionAreSanitized_ShouldMatch()
+    {
+        BeatmapSet set = CreateBeatmapSet(id: 100, artist: "Artist", title: "Title", creator: "Mapper*");
+        Beatmaps.Add(CreateBeatmap(id: 1, beatmapSetId: 100, version: "Normal*", beatmapSet: set));
+        await _context.SaveChangesAsync();
+
+        IReadOnlyList<Beatmap> results = await _repository.GetByFilenameAsync("Artist - Title (Mapper) [Normal].osu");
+
+        Assert.That(results, Has.Count.EqualTo(1));
+        Assert.That(results[0].Id, Is.EqualTo(1));
+    }
+
+    [Test]
+    public async Task GetByFilenameAsync_WhenMetadataHasSurroundingWhitespace_ShouldMatch()
+    {
+        BeatmapSet set = CreateBeatmapSet(id: 100, artist: " Artist", title: "Title", creator: "Mapper");
+        Beatmaps.Add(CreateBeatmap(id: 1, beatmapSetId: 100, version: "Normal", beatmapSet: set));
+        await _context.SaveChangesAsync();
+
+        IReadOnlyList<Beatmap> results = await _repository.GetByFilenameAsync("Artist - Title (Mapper) [Normal].osu");
+
+        Assert.That(results, Has.Count.EqualTo(1));
+        Assert.That(results[0].Id, Is.EqualTo(1));
+    }
+
+    [Test]
+    public async Task GetByFilenameAsync_WhenVersionContainsNestedBrackets_ShouldMatch()
+    {
+        BeatmapSet set = CreateBeatmapSet(id: 100, artist: "Artist", title: "Title", creator: "Mapper");
+        Beatmaps.Add(CreateBeatmap(id: 1, beatmapSetId: 100, version: "Hard [Alt]", beatmapSet: set));
+        await _context.SaveChangesAsync();
+
+        IReadOnlyList<Beatmap> results = await _repository.GetByFilenameAsync("Artist - Title (Mapper) [Hard [Alt]].osu");
+
+        Assert.That(results, Has.Count.EqualTo(1));
+        Assert.That(results[0].Id, Is.EqualTo(1));
     }
 
     [Test]
