@@ -23,10 +23,7 @@ internal sealed class FakeBeatmapRepository : IBeatmapRepository
 
     public Task<IReadOnlyList<Beatmap>> GetByFilenameAsync(string filename)
     {
-        string? version = BeatmapFilename.ExtractVersion(filename);
-        IReadOnlyList<Beatmap> matches = version is null
-            ? []
-            : _beatmaps.Values.Where(beatmap => string.Equals(beatmap.Version, version, StringComparison.Ordinal)).ToArray();
+        IReadOnlyList<Beatmap> matches = _beatmaps.Values.Where(beatmap => BeatmapFilename.Matches(filename, beatmap)).ToArray();
         return Task.FromResult(matches);
     }
 

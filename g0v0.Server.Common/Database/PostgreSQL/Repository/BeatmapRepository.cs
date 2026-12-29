@@ -33,13 +33,28 @@ public class BeatmapRepository(PostgreSqlDbContext context) : IBeatmapRepository
     public async Task<IReadOnlyList<Beatmap>> GetByFilenameAsync(string filename)
     {
         string? version = BeatmapFilename.ExtractVersion(filename);
-        return version is null
-            ? []
-            : await context.Beatmaps
-                .AsNoTracking()
-                .Where(b => b.Version == version)
-                .ToListAsync()
-                .ConfigureAwait(false);
+
+        if (version is null)
+        {
+            return [];
+        }
+
+        string versionPattern = BeatmapFilename.CreateSearchPattern(version);
+        IQueryable<Beatmap> query = context.Beatmaps
+            .AsNoTracking()
+            .Include(b => b.BeatmapSet)
+            .Where(b => EF.Functions.Like(b.Version, versionPattern));
+
+        string? creator = BeatmapFilename.ExtractCreator(filename);
+
+        if (creator is not null)
+        {
+            string creatorPattern = BeatmapFilename.CreateSearchPattern(creator);
+            query = query.Where(b => b.BeatmapSet != null && EF.Functions.Like(b.BeatmapSet.Creator, creatorPattern));
+        }
+
+        List<Beatmap> candidates = await query.ToListAsync().ConfigureAwait(false);
+        return candidates.Where(b => BeatmapFilename.Matches(filename, b)).ToList();
     }
 
     /// <inheritdoc/>

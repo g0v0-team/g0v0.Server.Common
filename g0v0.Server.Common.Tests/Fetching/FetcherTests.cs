@@ -169,6 +169,53 @@ public partial class FetcherTests
         await Assert.ThrowsAsync<ArgumentOutOfRangeException>(() => fetcher.FetchBeatmapAsync(0));
     }
 
+    [Test]
+    public async Task FetchBeatmapByFilenameAsync_WhenSingleStoredMatch_ShouldReturnWithoutNetwork()
+    {
+        StubHttpMessageHandler handler = new(("unused", new StubResponse(System.Net.HttpStatusCode.OK, "{}")));
+        FakeBeatmapRepository beatmaps = new();
+        await beatmaps.CreateAsync(CreateStoredFilenameBeatmap(id: 77, artist: "Artist", title: "Title", creator: "Mapper"));
+        Fetcher fetcher = CreateFetcher(handler, new FakeStringCache(), new FakeBeatmapSetRepository(), beatmaps);
+
+        BeatmapModel? result = await fetcher.FetchBeatmapByFilenameAsync("Artist - Title (Mapper) [Normal].osu");
+
+        Assert.That(result, Is.Not.Null);
+        Assert.That(result!.Id, Is.EqualTo(77));
+        Assert.That(handler.RequestCount, Is.Zero);
+    }
+
+    [Test]
+    public async Task FetchBeatmapByFilenameAsync_WhenAmbiguous_ShouldFallBackToApiInsteadOfPickingFirst()
+    {
+        StubHttpMessageHandler handler = new(
+            ("/oauth/token", TokenResponse("access-1", 3600)),
+            ("/api/v2/beatmaps/lookup", new StubResponse(System.Net.HttpStatusCode.NotFound, "{}")));
+        FakeBeatmapRepository beatmaps = new();
+        await beatmaps.CreateAsync(CreateStoredFilenameBeatmap(id: 77, artist: "Artist", title: "Title", creator: "Mapper"));
+        await beatmaps.CreateAsync(CreateStoredFilenameBeatmap(id: 78, artist: "Artist", title: "Title", creator: "Mapper"));
+        Fetcher fetcher = CreateFetcher(handler, new FakeStringCache(), new FakeBeatmapSetRepository(), beatmaps);
+
+        BeatmapModel? result = await fetcher.FetchBeatmapByFilenameAsync("Artist - Title (Mapper) [Normal].osu");
+
+        Assert.That(result, Is.Null);
+        Assert.That(handler.RequestUris, Has.Some.Contains("beatmaps/lookup?filename="));
+    }
+
+    private static BeatmapModel CreateStoredFilenameBeatmap(int id, string artist, string title, string creator) => new()
+    {
+        Id = id,
+        BeatmapSetId = 500,
+        Version = "Normal",
+        Checksum = $"checksum-{id}",
+        BeatmapSet = new BeatmapSetModel
+        {
+            Id = 500,
+            Artist = artist,
+            Title = title,
+            Creator = creator,
+        },
+    };
+
     private static StubResponse TokenResponse(string token, int expiresIn)
     {
         return new StubResponse(System.Net.HttpStatusCode.OK, JsonConvert.SerializeObject(new { access_token = token, expires_in = expiresIn }));
