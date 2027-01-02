@@ -319,14 +319,8 @@ public partial class Fetcher(
             }
         }
 
-        if (setDto.Converts != null)
-        {
-            foreach (OsuBeatmap beatmapDto in setDto.Converts)
-            {
-                beatmaps[beatmapDto.Id] = beatmapDto;
-            }
-        }
-
+        // Converts are virtual beatmaps that share the native beatmap's ID. Search responses still
+        // expose them, but the database stores only the native difficulty for each ID.
         if (lookup != null)
         {
             beatmaps[lookup.Id] = lookup;
